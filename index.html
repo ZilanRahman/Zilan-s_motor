@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MOTO RUSH 3D — Highway Bike Racing</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-card score-card">
+          <div class="label">SCORE</div>
+          <div id="hud-score" class="value">0</div>
+          <div class="sub-row">
+            <span>DIST: <strong id="hud-distance">0 m</strong></span>
+            <span>BEST: <strong id="hud-best">0</strong></span>
+          </div>
+        </div>
+
+        <div class="hud-center-alerts" id="alert-feed"></div>
+
+        <div class="hud-top-right">
+          <div class="hud-card combo-card" id="combo-badge">
+            <span id="hud-combo">x1</span>
+            <small>COMBO</small>
+          </div>
+          <div class="hud-card coins-card">
+            <span class="coin-icon">●</span>
+            <span id="hud-coins">0</span>
+          </div>
+          <button id="btn-mute" class="icon-btn" title="Mute / Unmute (M)">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hud-card nitro-card">
+          <div class="nitro-header">
+            <span>NITRO BOOST</span>
+            <span id="nitro-pct">100%</span>
+          </div>
+          <div class="nitro-bar-bg">
+            <div id="nitro-bar-fill" class="nitro-bar-fill"></div>
+          </div>
+          <div class="nitro-hint">SPACE / SHIFT চাপুন</div>
+        </div>
+
+        <div class="hud-card speed-card">
+          <div class="speed-main">
+            <span id="hud-speed">0</span>
+            <span class="unit">KM/H</span>
+          </div>
+          <div class="speed-bar-bg">
+            <div id="speed-bar-fill" class="speed-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Controls -->
+      <div id="touch-controls">
+        <div class="touch-left">
+          <button id="touch-steer-left" class="touch-btn">◀</button>
+          <button id="touch-steer-right" class="touch-btn">▶</button>
+        </div>
+        <div class="touch-right">
+          <button id="touch-brake" class="touch-btn small">BRAKE</button>
+          <button id="touch-nitro" class="touch-btn nitro">NITRO</button>
+          <button id="touch-gas" class="touch-btn gas">GAS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Menu Overlay -->
+    <div id="start-screen" class="overlay">
+      <div class="panel start-panel">
+        <div class="badge">3D HIGHWAY ENDLESS RACER</div>
+        <h1 class="game-title">MOTO <span>RUSH</span> 3D</h1>
+        <p class="subtitle">হাইওয়েতে ফুল স্পিডে বাইক চালান, ট্র্যাফিক এড়িয়ে চলুন ও নাইট্রো বুস্ট ব্যবহার করুন!</p>
+
+        <div class="bike-selector">
+          <div class="section-label">বাইকের কালার বেছে নিন</div>
+          <div class="color-options" id="color-options">
+            <button class="color-swatch active" data-color="#ff2e54" style="--swatch:#ff2e54" title="Inferno Red"></button>
+            <button class="color-swatch" data-color="#00e5ff" style="--swatch:#00e5ff" title="Cyber Cyan"></button>
+            <button class="color-swatch" data-color="#a6ff00" style="--swatch:#a6ff00" title="Neon Venom"></button>
+            <button class="color-swatch" data-color="#ffb800" style="--swatch:#ffb800" title="Solar Gold"></button>
+            <button class="color-swatch" data-color="#b967ff" style="--swatch:#b967ff" title="Hyper Violet"></button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> / <kbd>◀</kbd> <kbd>▶</kbd><span>ডানে / বামে</span></div>
+          <div class="control-item"><kbd>W</kbd> / <kbd>▲</kbd><span>স্পিড বাড়ানো</span></div>
+          <div class="control-item"><kbd>S</kbd> / <kbd>▼</kbd><span>ব্রেক</span></div>
+          <div class="control-item"><kbd>SPACE</kbd> / <kbd>SHIFT</kbd><span>নাইট্রো বুস্ট</span></div>
+        </div>
+
+        <div class="best-banner">
+          সর্বোচ্চ স্কোর (High Score): <strong id="start-best">0</strong>
+        </div>
+
+        <button id="btn-start" class="primary-btn">RIDE NOW</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="panel compact-panel">
+        <h2>গেম পজ করা হয়েছে</h2>
+        <p class="subtitle">বিরতি শেষে আবার রেসে ফিরুন</p>
+        <div class="btn-stack">
+          <button id="btn-resume" class="primary-btn">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="panel gameover-panel">
+        <div class="crash-badge">CRASHED!</div>
+        <h2>GAME OVER</h2>
+        <div id="new-record-badge" class="new-record hidden">🏆 NEW HIGH SCORE!</div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span>FINAL SCORE</span>
+            <strong id="final-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>DISTANCE</span>
+            <strong id="final-distance">0 m</strong>
+          </div>
+          <div class="stat-box">
+            <span>TOP SPEED</span>
+            <strong id="final-speed">0 km/h</strong>
+          </div>
+          <div class="stat-box">
+            <span>NEAR MISSES</span>
+            <strong id="final-nearmiss">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>COINS</span>
+            <strong id="final-coins">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>HIGH SCORE</span>
+            <strong id="final-best">0</strong>
+          </div>
+        </div>
+
+        <button id="btn-restart" class="primary-btn">RIDE AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>
