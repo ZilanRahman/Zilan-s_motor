@@ -4,6 +4,7 @@ import { PlayerBike, createTrafficVehicle, createPickup, CrashBurst } from './en
 import { SoundEngine } from './audio.js';
 
 const STORAGE_BEST_KEY = 'moto_rush_3d_best_score';
+const BEAST_DURATION = 8.5;
 
 const STATE = {
   MENU: 'menu',
@@ -63,17 +64,21 @@ class MotoRushGame {
     this.score = 0;
     this.coins = 0;
     this.nearMisses = 0;
+    this.smashes = 0;
     this.combo = 1;
     this.comboTimer = 0;
     this.nitro = 100;
     this.nitroActive = false;
+    this.beastTimer = 0;
     this.spawnTimer = 0.6;
     this.pickupTimer = 1.5;
     this.shakeTime = 0;
     this.shakeIntensity = 0;
 
+    this.world.reset();
     this.bike.group.position.set(0, 0, 0);
     this.bike.group.rotation.set(0, 0, 0);
+    this.bike.group.scale.setScalar(1);
     this.bike.group.visible = true;
     this.crashBurst.clear();
 
@@ -101,6 +106,8 @@ class MotoRushGame {
     this.nitroBarFill = document.getElementById('nitro-bar-fill');
     this.nitroPct = document.getElementById('nitro-pct');
     this.alertFeed = document.getElementById('alert-feed');
+    this.beastBanner = document.getElementById('beast-banner');
+    this.beastBarFill = document.getElementById('beast-bar-fill');
 
     this.startBest = document.getElementById('start-best');
     this.btnMute = document.getElementById('btn-mute');
@@ -115,6 +122,9 @@ class MotoRushGame {
     });
 
     window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
       this.keys[e.code] = true;
       if (e.code === 'KeyP' || e.code === 'Escape') {
         if (this.state === STATE.PLAYING) this.pauseGame();
@@ -132,23 +142,45 @@ class MotoRushGame {
       this.keys[e.code] = false;
     });
 
+    window.addEventListener('blur', () => {
+      this.keys = {};
+      Object.keys(this.touch).forEach((k) => (this.touch[k] = false));
+    });
+
     // Color swatches
     document.querySelectorAll('.color-swatch').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.currentTarget.blur();
         document.querySelectorAll('.color-swatch').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         this.bike.setColor(btn.dataset.color);
       });
     });
 
-    document.getElementById('btn-start').addEventListener('click', () => this.startGame());
-    document.getElementById('btn-resume').addEventListener('click', () => this.resumeGame());
-    document.getElementById('btn-restart').addEventListener('click', () => this.startGame());
-    document.getElementById('btn-restart-pause').addEventListener('click', () => this.startGame());
-    this.btnPause.addEventListener('click', () => {
+    document.getElementById('btn-start').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.startGame();
+    });
+    document.getElementById('btn-resume').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.resumeGame();
+    });
+    document.getElementById('btn-restart').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.startGame();
+    });
+    document.getElementById('btn-restart-pause').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.startGame();
+    });
+    this.btnPause.addEventListener('click', (e) => {
+      e.currentTarget.blur();
       if (this.state === STATE.PLAYING) this.pauseGame();
     });
-    this.btnMute.addEventListener('click', () => this.toggleMute());
+    this.btnMute.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.toggleMute();
+    });
 
     // Touch controls
     const bindHold = (id, key) => {
@@ -198,6 +230,7 @@ class MotoRushGame {
     this.startScreen.classList.add('hidden');
     this.pauseScreen.classList.add('hidden');
     this.gameoverScreen.classList.add('hidden');
+    this.beastBanner.classList.add('hidden');
     this.hudEl.classList.remove('hidden');
   }
 
@@ -237,6 +270,7 @@ class MotoRushGame {
     document.getElementById('final-distance').textContent = `${Math.floor(this.distance)} m`;
     document.getElementById('final-speed').textContent = `${this.topSpeedKmh} km/h`;
     document.getElementById('final-nearmiss').textContent = String(this.nearMisses);
+    document.getElementById('final-smashes').textContent = String(this.smashes);
     document.getElementById('final-coins').textContent = String(this.coins);
     document.getElementById('final-best').textContent = Math.floor(this.bestScore).toLocaleString();
     document.getElementById('new-record-badge').classList.toggle('hidden', !isNewRecord);
@@ -299,12 +333,27 @@ class MotoRushGame {
     }
   }
 
+  activateBeastMode(label = '🔥 BEAST MODE! SMASH CARS!') {
+    this.beastTimer = BEAST_DURATION;
+    this.nitro = 100;
+    this.shakeTime = 0.25;
+    this.shakeIntensity = 0.16;
+    this.audio.playBeastActivate();
+    this.showAlert(label, 'beast');
+    this.beastBanner.classList.remove('hidden');
+  }
+
   _spawnPickup() {
     const laneIndex = Math.floor(Math.random() * LANE_CENTERS.length);
     const x = LANE_CENTERS[laneIndex];
-    const isNitro = Math.random() < 0.22;
+    const roll = Math.random();
 
-    if (isNitro) {
+    if (roll < 0.20) {
+      const mesh = createPickup('beast');
+      mesh.position.set(x, 1.0, -205);
+      this.scene.add(mesh);
+      this.pickups.push({ mesh, kind: 'beast' });
+    } else if (roll < 0.38) {
       const mesh = createPickup('nitro');
       mesh.position.set(x, 0.9, -205);
       this.scene.add(mesh);
@@ -331,7 +380,17 @@ class MotoRushGame {
 
     const steerDir = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
 
-    // 2. Speed & Nitro logic (speed scales up gradually as more coins are collected)
+    // 2. Beast Mode & Speed / Nitro logic (speed scales up gradually as more coins are collected)
+    if (this.beastTimer > 0) {
+      this.beastTimer = Math.max(0, this.beastTimer - dt);
+      this.beastBanner.classList.remove('hidden');
+      this.beastBarFill.style.width = `${Math.round((this.beastTimer / BEAST_DURATION) * 100)}%`;
+      if (this.beastTimer === 0) {
+        this.beastBanner.classList.add('hidden');
+      }
+    }
+    const beastActive = this.beastTimer > 0;
+
     const difficultyBoost = Math.min(10, this.distance * 0.003);
     const coinSpeedBoost = Math.min(34, this.coins * 0.65);
     const totalBoost = difficultyBoost + coinSpeedBoost;
@@ -339,10 +398,12 @@ class MotoRushGame {
     const minSpeed = 19 + totalBoost * 0.55;
     const cruiseSpeed = 30 + totalBoost;
     const maxNormalSpeed = 52 + totalBoost;
-    const nitroMaxSpeed = 72 + totalBoost;
+    const nitroMaxSpeed = 72 + totalBoost + (beastActive ? 14 : 0);
 
-    this.nitroActive = Boolean(nitroPressed && this.nitro > 1);
-    if (this.nitroActive) {
+    this.nitroActive = Boolean((nitroPressed && this.nitro > 1) || beastActive);
+    if (beastActive) {
+      this.speed = THREE.MathUtils.lerp(this.speed, nitroMaxSpeed, 1 - Math.exp(-4.0 * dt));
+    } else if (this.nitroActive) {
       this.nitro = Math.max(0, this.nitro - 28 * dt);
       this.speed = THREE.MathUtils.lerp(this.speed, nitroMaxSpeed, 1 - Math.exp(-3.4 * dt));
     } else {
@@ -359,9 +420,9 @@ class MotoRushGame {
     const kmh = Math.round(this.speed * 3.8);
     if (kmh > this.topSpeedKmh) this.topSpeedKmh = kmh;
 
-    // 3. Steering physics
-    const targetLatVel = steerDir * 10.5;
-    this.lateralVel = THREE.MathUtils.lerp(this.lateralVel, targetLatVel, 1 - Math.exp(-14 * dt));
+    // 3. Direct, crisp steering physics (100% responsive everywhere, including bridges & curves)
+    const targetLatVel = steerDir * 12.2;
+    this.lateralVel = THREE.MathUtils.lerp(this.lateralVel, targetLatVel, 1 - Math.exp(-16 * dt));
     this.playerX += this.lateralVel * dt;
     if (this.playerX < -ROAD_BOUND_X) {
       this.playerX = -ROAD_BOUND_X;
@@ -372,11 +433,11 @@ class MotoRushGame {
     }
 
     this.bike.group.position.x = this.playerX;
-    this.bike.updateVisuals(dt, this.speed, this.lateralVel / 10.5, this.nitroActive);
+    this.bike.updateVisuals(dt, this.speed, this.lateralVel / 12.2, this.nitroActive, beastActive);
 
     // 4. Score & Combo
     this.distance += this.speed * dt;
-    const mult = this.combo * (this.nitroActive ? 2 : 1);
+    const mult = this.combo * (this.nitroActive ? 2 : 1) * (beastActive ? 2 : 1);
     this.score += this.speed * dt * 1.4 * mult;
 
     if (this.combo > 1) {
@@ -386,8 +447,12 @@ class MotoRushGame {
       }
     }
 
-    // 5. Scroll world
-    this.world.update(this.speed, dt, this.nitroActive);
+    // 5. Scroll world (curved roads & periodic bridges)
+    const { bridgeJustEntered } = this.world.update(this.speed, dt, this.nitroActive, beastActive);
+    if (bridgeJustEntered) {
+      this.showAlert('🌉 CROSSING BRIDGE!', 'bridge');
+    }
+    this.crashBurst.update(dt);
 
     // 6. Spawn traffic & pickups
     const difficulty = Math.min(1, this.distance / 2800);
@@ -409,16 +474,64 @@ class MotoRushGame {
 
     for (let i = this.traffic.length - 1; i >= 0; i--) {
       const v = this.traffic[i];
+
+      // If this car was smashed by Beast Mode, launch it spinning through the air!
+      if (v.smashed) {
+        v.flyVel.y -= 34 * dt;
+        v.mesh.position.addScaledVector(v.flyVel, dt);
+        v.mesh.rotation.x += v.rotVel.x * dt;
+        v.mesh.rotation.y += v.rotVel.y * dt;
+        v.mesh.rotation.z += v.rotVel.z * dt;
+        v.smashLife -= dt;
+        if (v.smashLife <= 0 || v.mesh.position.y < -12) {
+          this.scene.remove(v.mesh);
+          this.traffic.splice(i, 1);
+        }
+        continue;
+      }
+
       const relSpeed = this.speed - v.speed;
       v.mesh.position.z += relSpeed * dt;
 
       const dz = Math.abs(v.mesh.position.z);
       const dx = Math.abs(v.mesh.position.x - this.playerX);
 
-      // Collision check
-      if (dz < v.halfL * 0.9 + bikeHalfL && dx < v.halfW * 0.88 + bikeHalfW) {
-        this.triggerGameOver();
-        return;
+      // Collision check (Beast Mode launches the car flying instead of crashing!)
+      const hitW = beastActive ? v.halfW * 1.15 + bikeHalfW + 0.35 : v.halfW * 0.88 + bikeHalfW;
+      const hitL = beastActive ? v.halfL * 1.05 + bikeHalfL + 0.3 : v.halfL * 0.9 + bikeHalfL;
+      if (dz < hitL && dx < hitW) {
+        if (beastActive) {
+          v.smashed = true;
+          v.smashLife = 2.4;
+          const pushDir = v.mesh.position.x >= this.playerX ? 1 : -1;
+          v.flyVel = new THREE.Vector3(
+            pushDir * (14 + Math.random() * 14),
+            19 + Math.random() * 11,
+            -(22 + Math.random() * 18)
+          );
+          v.rotVel = new THREE.Vector3(
+            (Math.random() - 0.5) * 14,
+            (Math.random() - 0.5) * 14,
+            pushDir * -(6 + Math.random() * 8)
+          );
+
+          this.smashes += 1;
+          this.combo = Math.min(8, this.combo + 1);
+          this.comboTimer = 4.5;
+          const smashBonus = 300 * this.combo;
+          this.score += smashBonus;
+          this.shakeTime = 0.22;
+          this.shakeIntensity = 0.24;
+          this.crashBurst.spawn(v.mesh.position, 22, false);
+          this.audio.playSmash();
+          this.showAlert(`💥 SMASH! +${smashBonus}`, 'smash');
+          this.comboBadge.classList.add('pop');
+          setTimeout(() => this.comboBadge.classList.remove('pop'), 180);
+          continue;
+        } else {
+          this.triggerGameOver();
+          return;
+        }
       }
 
       // Near-miss check when passing vehicle cleanly
@@ -456,7 +569,10 @@ class MotoRushGame {
       const dx = Math.abs(p.mesh.position.x - this.playerX);
 
       if (dz < 1.65 && dx < 1.3) {
-        if (p.kind === 'nitro') {
+        if (p.kind === 'beast') {
+          this.score += 250;
+          this.activateBeastMode('🔥 BEAST MODE! গাড়ি উড়িয়ে দিন!');
+        } else if (p.kind === 'nitro') {
           this.nitro = Math.min(100, this.nitro + 35);
           this.score += 100;
           this.audio.playNitroPickup();
@@ -467,7 +583,11 @@ class MotoRushGame {
           const coinPts = 50 * this.combo;
           this.score += coinPts;
           this.audio.playCoin();
-          this.showAlert(`+${coinPts} COIN • +SPEED`, 'coin');
+          if (this.coins % 12 === 0 && !beastActive) {
+            this.activateBeastMode('⚡ 12 COINS! BEAST MODE!');
+          } else {
+            this.showAlert(`+${coinPts} COIN • +SPEED`, 'coin');
+          }
         }
         this.scene.remove(p.mesh);
         this.pickups.splice(i, 1);
@@ -497,7 +617,8 @@ class MotoRushGame {
 
   _updateCamera(dt) {
     const speedRatio = THREE.MathUtils.clamp((this.speed - 20) / 80, 0, 1);
-    const targetFov = 62 + speedRatio * 14 + (this.nitroActive ? 5 : 0);
+    const beastOn = this.beastTimer > 0;
+    const targetFov = 62 + speedRatio * 14 + (this.nitroActive ? 5 : 0) + (beastOn ? 4 : 0);
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-6 * dt));
     this.camera.updateProjectionMatrix();
 
@@ -514,7 +635,11 @@ class MotoRushGame {
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, camX, 1 - Math.exp(-10 * dt));
     this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, camY, 1 - Math.exp(-10 * dt));
     this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, camZ, 1 - Math.exp(-10 * dt));
-    this.camera.lookAt(this.playerX * 0.45, 1.05, -14);
+    this.camera.lookAt(
+      this.playerX * 0.65 + this.world.getCurveAmount() * 0.2,
+      1.08,
+      -14
+    );
   }
 
   _loop(now) {

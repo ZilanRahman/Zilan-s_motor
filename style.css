@@ -187,6 +187,57 @@ html, body {
   border-color: #c084fc;
 }
 
+.alert-pill.beast,
+.alert-pill.smash {
+  color: #fde047;
+  border-color: #f97316;
+  background: rgba(124, 45, 18, 0.88);
+  text-shadow: 0 0 12px rgba(249, 115, 22, 0.9);
+}
+
+.alert-pill.bridge {
+  color: #67e8f9;
+  border-color: #06b6d4;
+}
+
+.beast-banner {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 280px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(124, 45, 18, 0.86);
+  border: 1.5px solid #fb923c;
+  box-shadow: 0 0 26px rgba(249, 115, 22, 0.65);
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.beast-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #fef08a;
+  margin-bottom: 6px;
+}
+
+.beast-bar-bg {
+  width: 100%;
+  height: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.beast-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444, #f97316, #facc15);
+  transition: width 0.08s linear;
+}
+
 @keyframes floatUp {
   0% { opacity: 0; transform: translateY(10px) scale(0.9); }
   15% { opacity: 1; transform: translateY(0) scale(1.04); }
