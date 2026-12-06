@@ -38,7 +38,15 @@
           </div>
         </div>
 
+        <div id="police-banner" class="police-banner hidden">
+          <div class="police-title">🚨 POLICE CHASE! স্পিড বাড়িয়ে পালান!</div>
+          <div class="police-bar-bg">
+            <div id="police-bar-fill" class="police-bar-fill"></div>
+          </div>
+        </div>
+
         <div class="hud-top-right">
+          <button id="btn-weather" class="weather-pill" title="Change Weather (V)">☀️ SUNSET</button>
           <div class="hud-card combo-card" id="combo-badge">
             <span id="hud-combo">x1</span>
             <small>COMBO</small>
@@ -107,11 +115,22 @@
           </div>
         </div>
 
+        <div class="weather-selector">
+          <div class="section-label">আবহাওয়া বেছে নিন (Weather)</div>
+          <div class="weather-options" id="weather-options">
+            <button class="weather-btn active" data-weather="auto">🔄 Auto</button>
+            <button class="weather-btn" data-weather="sunset">☀️ Sunset</button>
+            <button class="weather-btn" data-weather="night">🌙 Night</button>
+            <button class="weather-btn" data-weather="rain">🌧️ Rain</button>
+          </div>
+        </div>
+
         <div class="controls-grid">
           <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> / <kbd>◀</kbd> <kbd>▶</kbd><span>ডানে / বামে</span></div>
           <div class="control-item"><kbd>W</kbd> / <kbd>▲</kbd><span>স্পিড বাড়ানো</span></div>
           <div class="control-item"><kbd>S</kbd> / <kbd>▼</kbd><span>ব্রেক</span></div>
           <div class="control-item"><kbd>SPACE</kbd> / <kbd>SHIFT</kbd><span>নাইট্রো বুস্ট</span></div>
+          <div class="control-item"><kbd>V</kbd><span>রাত / বৃষ্টি বদলানো</span></div>
         </div>
 
         <div class="best-banner">
@@ -161,6 +180,10 @@
           <div class="stat-box">
             <span>SMASHED CARS</span>
             <strong id="final-smashes">0</strong>
+          </div>
+          <div class="stat-box">
+            <span>MEGA JUMPS</span>
+            <strong id="final-jumps">0</strong>
           </div>
           <div class="stat-box">
             <span>COINS</span>

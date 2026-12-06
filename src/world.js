@@ -6,9 +6,60 @@ export const LANE_CENTERS = [-5.1, -1.7, 1.7, 5.1];
 export const ROAD_WIDTH = 14.8; // 4 lanes + shoulders
 export const ROAD_BOUND_X = 6.35;
 
-/**
- * Generates a realistic weathered asphalt highway texture with tire tracks, gravel shoulders, and lane markings.
- */
+export const WEATHER_PRESETS = {
+  sunset: {
+    label: '☀️ SUNSET',
+    fogColor: new THREE.Color('#cfa586'),
+    fogDensity: 0.005,
+    skyTint: new THREE.Color('#ffffff'),
+    hemiSky: new THREE.Color('#c8e4ff'),
+    hemiGround: new THREE.Color('#4b5a3c'),
+    hemiIntensity: 1.25,
+    dirColor: new THREE.Color('#fff0d4'),
+    dirIntensity: 1.8,
+    sunOpacity: 0.95,
+    moonOpacity: 0.0,
+    starsOpacity: 0.0,
+    roadRoughness: 0.82,
+    roadMetalness: 0.08,
+    rainIntensity: 0.0
+  },
+  night: {
+    label: '🌙 NIGHT',
+    fogColor: new THREE.Color('#090f24'),
+    fogDensity: 0.0068,
+    skyTint: new THREE.Color('#131b38'),
+    hemiSky: new THREE.Color('#3b5998'),
+    hemiGround: new THREE.Color('#101524'),
+    hemiIntensity: 0.65,
+    dirColor: new THREE.Color('#93c5fd'),
+    dirIntensity: 0.65,
+    sunOpacity: 0.0,
+    moonOpacity: 0.95,
+    starsOpacity: 0.92,
+    roadRoughness: 0.55,
+    roadMetalness: 0.22,
+    rainIntensity: 0.0
+  },
+  rain: {
+    label: '🌧️ RAIN STORM',
+    fogColor: new THREE.Color('#273447'),
+    fogDensity: 0.0085,
+    skyTint: new THREE.Color('#324156'),
+    hemiSky: new THREE.Color('#64748b'),
+    hemiGround: new THREE.Color('#1e293b'),
+    hemiIntensity: 0.8,
+    dirColor: new THREE.Color('#cbd5e1'),
+    dirIntensity: 0.72,
+    sunOpacity: 0.0,
+    moonOpacity: 0.15,
+    starsOpacity: 0.0,
+    roadRoughness: 0.16,
+    roadMetalness: 0.55,
+    rainIntensity: 1.0
+  }
+};
+
 function createRoadTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -61,9 +112,6 @@ function createRoadTexture() {
   return texture;
 }
 
-/**
- * Generates natural grass and earth terrain texture outside the highway.
- */
 function createGroundTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -91,9 +139,6 @@ function createGroundTexture() {
   return texture;
 }
 
-/**
- * Generates shimmering river water texture for bridges.
- */
 function createWaterTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -158,6 +203,7 @@ function createSkyDome() {
   const geo = new THREE.SphereGeometry(320, 32, 20);
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
+    color: '#ffffff',
     side: THREE.BackSide,
     fog: false
   });
@@ -197,13 +243,13 @@ function createBuildingTexture() {
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#525866';
+  ctx.fillStyle = '#474d5c';
   ctx.fillRect(0, 0, 128, 256);
 
   for (let y = 10; y < 244; y += 18) {
     for (let x = 10; x < 116; x += 20) {
-      const lit = Math.random() > 0.45;
-      ctx.fillStyle = lit ? '#fde68a' : '#263142';
+      const lit = Math.random() > 0.42;
+      ctx.fillStyle = lit ? '#fde68a' : '#1e293b';
       ctx.fillRect(x, y, 12, 11);
     }
   }
@@ -228,8 +274,17 @@ export class HighwayWorld {
 
     this.bridge = null;
     this.bridgeLength = 84;
-    this.bridgeDistRemaining = 220; // First bridge arrives fairly soon!
+    this.bridgeDistRemaining = 220;
     this.onBridge = false;
+
+    this.weatherMode = 'auto'; // 'auto', 'sunset', 'night', 'rain'
+    this.weatherOrder = ['sunset', 'night', 'rain'];
+    this.weatherIndex = 0;
+    this.weatherTimer = 15;
+    this.currentWeather = 'sunset';
+    this.rainIntensity = 0;
+    this.lightningTimer = 4;
+    this.lightningFlash = 0;
 
     this._setupAtmosphere();
     this._setupRoad();
@@ -237,6 +292,40 @@ export class HighwayWorld {
     this._setupProps();
     this._setupBridge();
     this._setupSpeedLines();
+    this._setupRain();
+  }
+
+  setWeatherMode(mode) {
+    this.weatherMode = mode;
+    if (mode === 'auto') {
+      this.weatherIndex = 0;
+      this.currentWeather = this.weatherOrder[0];
+      this.weatherTimer = 15;
+    } else if (WEATHER_PRESETS[mode]) {
+      this.currentWeather = mode;
+    }
+  }
+
+  cycleWeatherMode() {
+    const modes = ['auto', 'sunset', 'night', 'rain'];
+    const idx = (modes.indexOf(this.weatherMode) + 1) % modes.length;
+    this.setWeatherMode(modes[idx]);
+    return this.weatherMode;
+  }
+
+  getWeatherLabel() {
+    if (this.weatherMode === 'auto') {
+      return `${WEATHER_PRESETS[this.currentWeather].label} (AUTO)`;
+    }
+    return WEATHER_PRESETS[this.currentWeather].label;
+  }
+
+  getRainIntensity() {
+    return this.rainIntensity;
+  }
+
+  isDarkAtmosphere() {
+    return this.currentWeather === 'night' || this.currentWeather === 'rain';
   }
 
   reset() {
@@ -251,64 +340,103 @@ export class HighwayWorld {
     this.bridge.group.visible = false;
     this.bridge.group.position.z = -260;
     this.onBridge = false;
+
+    if (this.weatherMode === 'auto') {
+      this.weatherIndex = 0;
+      this.currentWeather = 'sunset';
+      this.weatherTimer = 15;
+    }
   }
 
   _setupAtmosphere() {
-    this.scene.fog = new THREE.FogExp2('#cfa586', 0.0052);
-    this.scene.add(createSkyDome());
+    this.fog = new THREE.FogExp2('#cfa586', 0.005);
+    this.scene.fog = this.fog;
 
-    const sunHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(36, 32),
-      new THREE.MeshBasicMaterial({
-        color: '#ffcf96',
-        fog: false,
-        transparent: true,
-        opacity: 0.28
-      })
-    );
+    this.skyDome = createSkyDome();
+    this.scene.add(this.skyDome);
+
+    // Stars for night sky
+    const starCount = 280;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.42;
+      const r = 290;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi) + 15;
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    this.starMat = new THREE.PointsMaterial({
+      color: '#ffffff',
+      size: 1.5,
+      fog: false,
+      transparent: true,
+      opacity: 0.0
+    });
+    this.stars = new THREE.Points(starGeo, this.starMat);
+    this.scene.add(this.stars);
+
+    // Sun & Halo
+    this.sunHaloMat = new THREE.MeshBasicMaterial({
+      color: '#ffcf96',
+      fog: false,
+      transparent: true,
+      opacity: 0.28
+    });
+    const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(36, 32), this.sunHaloMat);
     sunHalo.position.set(14, 28, -235);
     this.scene.add(sunHalo);
 
-    const sun = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 32),
-      new THREE.MeshBasicMaterial({
-        color: '#fff1c9',
-        fog: false,
-        transparent: true,
-        opacity: 0.95
-      })
-    );
+    this.sunMat = new THREE.MeshBasicMaterial({
+      color: '#fff1c9',
+      fog: false,
+      transparent: true,
+      opacity: 0.95
+    });
+    const sun = new THREE.Mesh(new THREE.CircleGeometry(18, 32), this.sunMat);
     sun.position.set(14, 28, -234);
     this.scene.add(sun);
 
-    const hemi = new THREE.HemisphereLight('#c8e4ff', '#4b5a3c', 1.25);
-    this.scene.add(hemi);
+    // Moon for Night mode
+    this.moonMat = new THREE.MeshBasicMaterial({
+      color: '#e0f2fe',
+      fog: false,
+      transparent: true,
+      opacity: 0.0
+    });
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(12, 28), this.moonMat);
+    moon.position.set(-28, 48, -232);
+    this.scene.add(moon);
 
-    const dirLight = new THREE.DirectionalLight('#fff0d4', 1.8);
-    dirLight.position.set(22, 36, -30);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 120;
-    dirLight.shadow.camera.left = -22;
-    dirLight.shadow.camera.right = 22;
-    dirLight.shadow.camera.top = 35;
-    dirLight.shadow.camera.bottom = -25;
-    this.scene.add(dirLight);
+    this.hemiLight = new THREE.HemisphereLight('#c8e4ff', '#4b5a3c', 1.25);
+    this.scene.add(this.hemiLight);
+
+    this.dirLight = new THREE.DirectionalLight('#fff0d4', 1.8);
+    this.dirLight.position.set(22, 36, -30);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.near = 5;
+    this.dirLight.shadow.camera.far = 120;
+    this.dirLight.shadow.camera.left = -22;
+    this.dirLight.shadow.camera.right = 22;
+    this.dirLight.shadow.camera.top = 35;
+    this.dirLight.shadow.camera.bottom = -25;
+    this.scene.add(this.dirLight);
   }
 
   _setupRoad() {
     this.roadTexture = createRoadTexture();
-    // Subdivide along Y (becomes Z after rotation) so the highway curves smoothly
     const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, this.scrollLength, 4, 96);
-    const roadMat = applyRoadCurve(
+    this.roadMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({
         map: this.roadTexture,
         roughness: 0.82,
         metalness: 0.08
       })
     );
-    const road = new THREE.Mesh(roadGeo, roadMat);
+    const road = new THREE.Mesh(roadGeo, this.roadMat);
     road.rotation.x = -Math.PI / 2;
     road.position.z = -this.scrollLength / 2 + 25;
     road.receiveShadow = true;
@@ -363,7 +491,6 @@ export class HighwayWorld {
     const group = new THREE.Group();
     const len = this.bridgeLength;
 
-    // Shimmering river below the highway (covers grass at -0.08, stays below road at 0)
     const riverGeo = new THREE.PlaneGeometry(320, len - 8, 24, 24);
     const riverMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({
@@ -377,7 +504,6 @@ export class HighwayWorld {
     river.position.set(0, -0.02, 0);
     group.add(river);
 
-    // Riverbanks (concrete/rock embankments ONLY on left & right sides outside the highway!)
     const bankMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({ color: '#6b7280', roughness: 0.92 })
     );
@@ -394,7 +520,6 @@ export class HighwayWorld {
       }
     }
 
-    // Bridge side concrete parapets & steel trusses
     const parapetMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.7 })
     );
@@ -404,9 +529,7 @@ export class HighwayWorld {
     const cableMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.2 })
     );
-    const lightMat = applyRoadCurve(
-      new THREE.MeshBasicMaterial({ color: '#fde047' })
-    );
+    const lightMat = applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#fde047' }));
 
     for (const side of [-1, 1]) {
       const px = side * (ROAD_WIDTH / 2 + 0.65);
@@ -418,7 +541,6 @@ export class HighwayWorld {
       parapet.position.set(px, 0.55, 0);
       group.add(parapet);
 
-      // Bridge lights along top of parapet
       for (let lz = -len / 2 + 6; lz <= len / 2 - 6; lz += 12) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.55), lightMat);
         post.position.set(px, 1.22, lz);
@@ -426,7 +548,6 @@ export class HighwayWorld {
       }
     }
 
-    // Two grand suspension bridge towers (front & back)
     const towerZPositions = [-len * 0.27, len * 0.27];
     for (const tz of towerZPositions) {
       for (const side of [-1, 1]) {
@@ -435,7 +556,6 @@ export class HighwayWorld {
         pylon.position.set(tx, 8.75, tz);
         group.add(pylon);
 
-        // Diagonal suspension cables reaching toward center & ends
         for (const dir of [-1, 1]) {
           const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 22, 6), cableMat);
           cable.position.set(tx, 10.5, tz + dir * 10);
@@ -444,7 +564,6 @@ export class HighwayWorld {
         }
       }
 
-      // Overhead crossbeams connecting left and right bridge towers
       const topBeam = new THREE.Mesh(
         new THREE.BoxGeometry(ROAD_WIDTH + 3.0, 1.1, 1.1),
         steelRedMat
@@ -464,10 +583,7 @@ export class HighwayWorld {
     group.position.z = -260;
     this.scene.add(group);
 
-    this.bridge = {
-      group,
-      active: false
-    };
+    this.bridge = { group, active: false };
   }
 
   _createLampPost(side) {
@@ -566,6 +682,9 @@ export class HighwayWorld {
     const bodyMat = applyRoadCurve(
       new THREE.MeshStandardMaterial({
         map: this.buildingTexture,
+        emissive: '#fbbf24',
+        emissiveMap: this.buildingTexture,
+        emissiveIntensity: 0.25,
         roughness: 0.72,
         metalness: 0.15
       })
@@ -661,7 +780,7 @@ export class HighwayWorld {
 
     const signs = [
       ['EXPRESSWAY  ↑', 'SPEED LIMIT 120 KM/H'],
-      ['RIVER BRIDGE  ↗', 'CURVES AHEAD']
+      ['RIVER BRIDGE  ↗', 'RAMPS & CURVES AHEAD']
     ];
     for (let i = 0; i < 2; i++) {
       const gantry = this._createGantry(signs[i][0], signs[i][1]);
@@ -691,6 +810,109 @@ export class HighwayWorld {
     this.scene.add(this.speedParticles);
   }
 
+  _setupRain() {
+    const dropCount = 480;
+    const positions = new Float32Array(dropCount * 6);
+    for (let i = 0; i < dropCount; i++) {
+      const x = (Math.random() - 0.5) * 32;
+      const y = Math.random() * 16;
+      const z = 8 - Math.random() * 75;
+      positions[i * 6] = x;
+      positions[i * 6 + 1] = y;
+      positions[i * 6 + 2] = z;
+      positions[i * 6 + 3] = x - 0.08;
+      positions[i * 6 + 4] = y - 1.15;
+      positions[i * 6 + 5] = z + 0.35;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.rainMat = new THREE.LineBasicMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.0
+    });
+    this.rainLines = new THREE.LineSegments(geo, this.rainMat);
+    this.scene.add(this.rainLines);
+  }
+
+  _updateWeather(dt, speedUnitsPerSec) {
+    let weatherChanged = false;
+    if (this.weatherMode === 'auto') {
+      this.weatherTimer -= dt;
+      if (this.weatherTimer <= 0) {
+        this.weatherIndex = (this.weatherIndex + 1) % this.weatherOrder.length;
+        this.currentWeather = this.weatherOrder[this.weatherIndex];
+        this.weatherTimer = 15;
+        weatherChanged = true;
+      }
+    }
+
+    const target = WEATHER_PRESETS[this.currentWeather];
+    const t = 1 - Math.exp(-1.4 * dt);
+
+    this.fog.color.lerp(target.fogColor, t);
+    this.fog.density = THREE.MathUtils.lerp(this.fog.density, target.fogDensity, t);
+    this.skyDome.material.color.lerp(target.skyTint, t);
+
+    this.hemiLight.color.lerp(target.hemiSky, t);
+    this.hemiLight.groundColor.lerp(target.hemiGround, t);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, target.hemiIntensity, t);
+
+    this.dirLight.color.lerp(target.dirColor, t);
+    this.dirLight.intensity = THREE.MathUtils.lerp(this.dirLight.intensity, target.dirIntensity, t);
+
+    this.sunMat.opacity = THREE.MathUtils.lerp(this.sunMat.opacity, target.sunOpacity, t);
+    this.sunHaloMat.opacity = THREE.MathUtils.lerp(
+      this.sunHaloMat.opacity,
+      target.sunOpacity * 0.3,
+      t
+    );
+    this.moonMat.opacity = THREE.MathUtils.lerp(this.moonMat.opacity, target.moonOpacity, t);
+    this.starMat.opacity = THREE.MathUtils.lerp(this.starMat.opacity, target.starsOpacity, t);
+
+    this.roadMat.roughness = THREE.MathUtils.lerp(this.roadMat.roughness, target.roadRoughness, t);
+    this.roadMat.metalness = THREE.MathUtils.lerp(this.roadMat.metalness, target.roadMetalness, t);
+    this.rainIntensity = THREE.MathUtils.lerp(this.rainIntensity, target.rainIntensity, t);
+
+    // Subtle lightning flash during rain storms
+    if (this.currentWeather === 'rain') {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningFlash = 1.0;
+        this.lightningTimer = 4.5 + Math.random() * 6;
+      }
+    }
+    if (this.lightningFlash > 0) {
+      this.lightningFlash = Math.max(0, this.lightningFlash - dt * 5.5);
+      this.dirLight.intensity += this.lightningFlash * 2.2;
+      this.fog.color.lerp(new THREE.Color('#cbd5e1'), this.lightningFlash * 0.25);
+    }
+
+    // Animate 3D rain streaks
+    this.rainMat.opacity = this.rainIntensity * 0.52;
+    this.rainLines.visible = this.rainIntensity > 0.03;
+    if (this.rainLines.visible) {
+      const attr = this.rainLines.geometry.attributes.position;
+      const fallY = 26 * dt;
+      const moveZ = speedUnitsPerSec * 0.85 * dt;
+      for (let i = 0; i < attr.count; i += 2) {
+        let x = attr.getX(i) - 1.8 * dt;
+        let y = attr.getY(i) - fallY;
+        let z = attr.getZ(i) + moveZ;
+        if (y < 0 || z > 10) {
+          x = (Math.random() - 0.5) * 32;
+          y = 11 + Math.random() * 6;
+          z = 6 - Math.random() * 72;
+        }
+        attr.setXYZ(i, x, y, z);
+        attr.setXYZ(i + 1, x - 0.08, y - 1.15, z + 0.35);
+      }
+      attr.needsUpdate = true;
+    }
+
+    return weatherChanged;
+  }
+
   getCurveAmount() {
     return this.currentCurveX;
   }
@@ -698,7 +920,9 @@ export class HighwayWorld {
   update(speedUnitsPerSec, dt, nitroActive, beastActive = false) {
     const dist = speedUnitsPerSec * dt;
 
-    // Dynamic curving road wave (sweeps smoothly left, straight, right, and S-curves)
+    const weatherChanged = this._updateWeather(dt, speedUnitsPerSec);
+
+    // Dynamic curving road wave
     this.curvePhase += dist * 0.0062;
     const targetCurveX =
       Math.sin(this.curvePhase) * 2.1 + Math.sin(this.curvePhase * 0.43) * 1.15;
@@ -717,14 +941,13 @@ export class HighwayWorld {
     curveUniforms.uCurveX.value = this.currentCurveX;
     curveUniforms.uCurveY.value = this.currentCurveY;
 
-    // Scroll road, ground, and river textures smoothly
     const roadRepeatMeters = this.scrollLength / 20;
     this.roadTexture.offset.y -= dist / roadRepeatMeters;
     const groundRepeatMeters = this.scrollLength / 36;
     this.groundTexture.offset.y -= dist / groundRepeatMeters;
     this.waterTexture.offset.x += dt * 0.18;
 
-    // Manage periodic suspension bridge spawning & scrolling
+    // Periodic bridge
     let bridgeJustEntered = false;
     if (!this.bridge.active) {
       this.bridgeDistRemaining -= dist;
@@ -750,7 +973,6 @@ export class HighwayWorld {
       }
     }
 
-    // Recycle roadside props & hide any inside the bridge river zone
     const bz = this.bridge.group.position.z;
     const halfBridge = this.bridgeLength * 0.5 + 3;
 
@@ -767,7 +989,6 @@ export class HighwayWorld {
       }
     }
 
-    // Recycle gantries (also hide if overlapping bridge towers)
     for (const g of this.gantries) {
       g.position.z += dist;
       if (g.position.z > 24) {
@@ -780,7 +1001,6 @@ export class HighwayWorld {
       }
     }
 
-    // Update speed wind particles
     const posAttr = this.speedParticles.geometry.attributes.position;
     const speedNorm = Math.max(0, (speedUnitsPerSec - 28) / 60);
     this.speedParticles.material.opacity =
@@ -799,6 +1019,6 @@ export class HighwayWorld {
     }
     posAttr.needsUpdate = true;
 
-    return { bridgeJustEntered };
+    return { bridgeJustEntered, weatherChanged };
   }
 }

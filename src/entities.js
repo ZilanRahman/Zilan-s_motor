@@ -521,24 +521,44 @@ export class PlayerBike {
     this.leanGroup.add(this.beastAura);
   }
 
-  updateVisuals(dt, speedUnitsPerSec, steerInput, nitroActive, beastActive = false) {
+  updateVisuals(
+    dt,
+    speedUnitsPerSec,
+    steerInput,
+    nitroActive,
+    beastActive = false,
+    verticalVel = 0,
+    isAirborne = false,
+    isDark = false
+  ) {
     const wheelRot = -(speedUnitsPerSec / 0.42) * dt;
     for (const w of this.wheels) {
       w.rotation.x += wheelRot;
     }
 
-    const targetLean = -steerInput * 0.42;
+    const targetLean = -steerInput * (isAirborne ? 0.24 : 0.42);
     this.leanGroup.rotation.z = THREE.MathUtils.lerp(
       this.leanGroup.rotation.z,
       targetLean,
       1 - Math.exp(-12 * dt)
     );
 
-    const targetPitch = nitroActive || beastActive ? 0.14 : 0.0;
+    const targetPitch = isAirborne
+      ? THREE.MathUtils.clamp(verticalVel * 0.032, -0.32, 0.44)
+      : nitroActive || beastActive
+        ? 0.14
+        : 0.0;
     this.leanGroup.rotation.x = THREE.MathUtils.lerp(
       this.leanGroup.rotation.x,
       targetPitch,
-      1 - Math.exp(-8 * dt)
+      1 - Math.exp(-9 * dt)
+    );
+
+    // Stronger headlight beam in Night / Rain weather
+    this.headSpot.intensity = THREE.MathUtils.lerp(
+      this.headSpot.intensity,
+      isDark ? 34 : 14,
+      1 - Math.exp(-4 * dt)
     );
 
     const targetScale = beastActive ? 1.14 : 1.0;
@@ -596,8 +616,60 @@ export function createTrafficVehicle(type) {
 
   let halfW = 0.95;
   let halfL = 2.1;
+  let redLight = null;
+  let blueLight = null;
 
-  if (type === 'truck') {
+  if (type === 'police') {
+    halfW = 0.98;
+    halfL = 2.18;
+
+    const blackMat = applyRoadCurve(
+      new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.65, roughness: 0.25 })
+    );
+    const whiteMat = applyRoadCurve(
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.45, roughness: 0.3 })
+    );
+
+    // Front hood & rear trunk black, center doors white
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.58, 1.55), blackMat);
+    hood.position.set(0, 0.64, -1.38);
+    group.add(hood);
+
+    const centerBody = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.6, 1.45), whiteMat);
+    centerBody.position.set(0, 0.65, 0.08);
+    group.add(centerBody);
+
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.58, 1.35), blackMat);
+    trunk.position.set(0, 0.64, 1.45);
+    group.add(trunk);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.52, 2.05), cabinGlassMat);
+    cabin.position.set(0, 1.15, 0.12);
+    group.add(cabin);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.1, 1.25), whiteMat);
+    roof.position.set(0, 1.42, 0.14);
+    group.add(roof);
+
+    // Roof strobe lightbar (Red & Blue)
+    const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.26), blackMat);
+    barBase.position.set(0, 1.5, 0.12);
+    group.add(barBase);
+
+    redLight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.14, 0.28),
+      applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#ff1e42' }))
+    );
+    redLight.position.set(-0.32, 1.54, 0.12);
+    group.add(redLight);
+
+    blueLight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.14, 0.28),
+      applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#3b82f6' }))
+    );
+    blueLight.position.set(0.32, 1.54, 0.12);
+    group.add(blueLight);
+  } else if (type === 'truck') {
     halfW = 1.15;
     halfL = 3.4;
 
@@ -659,18 +731,80 @@ export function createTrafficVehicle(type) {
   }
 
   const tailMat = applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#ff2442' }));
+  const headMat = applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
   for (const sx of [-halfW + 0.28, halfW - 0.28]) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.08), tailMat);
     tl.position.set(sx, 0.72, halfL + 0.02);
     group.add(tl);
+
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.08), headMat);
+    hl.position.set(sx, 0.68, -halfL - 0.02);
+    group.add(hl);
   }
 
   return {
     mesh: group,
     halfW,
     halfL,
-    type
+    type,
+    redLight,
+    blueLight
   };
+}
+
+/**
+ * Creates a glowing yellow/black stunt jump ramp on the highway.
+ */
+export function createJumpRamp() {
+  const group = new THREE.Group();
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-2.6, 0);
+  shape.lineTo(2.6, 0);
+  shape.lineTo(-2.6, 1.48);
+  shape.closePath();
+
+  const rampGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 2.5,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2
+  });
+  rampGeo.translate(0, 0, -1.25);
+
+  const rampMat = applyRoadCurve(
+    new THREE.MeshStandardMaterial({
+      color: '#f59e0b',
+      metalness: 0.45,
+      roughness: 0.4
+    })
+  );
+  const rampMesh = new THREE.Mesh(rampGeo, rampMat);
+  rampMesh.rotation.y = Math.PI / 2;
+  group.add(rampMesh);
+
+  // Glowing side rails & arrow strips on the sloped deck
+  const stripMat = applyRoadCurve(new THREE.MeshBasicMaterial({ color: '#22d3ee' }));
+  const darkMat = applyRoadCurve(new THREE.MeshStandardMaterial({ color: '#0f172a' }));
+  const slopeAngle = Math.atan2(1.48, 5.2);
+
+  for (const side of [-1.18, 1.18]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 5.4), stripMat);
+    rail.position.set(side, 0.8, 0);
+    rail.rotation.x = slopeAngle;
+    group.add(rail);
+  }
+
+  for (const zOff of [-1.2, 0.1, 1.4]) {
+    const chevron = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.42), darkMat);
+    const y = ((2.6 - zOff) / 5.2) * 1.48 + 0.05;
+    chevron.position.set(0, y, zOff);
+    chevron.rotation.x = slopeAngle;
+    group.add(chevron);
+  }
+
+  return group;
 }
 
 /**
