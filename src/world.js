@@ -7,52 +7,69 @@ export const ROAD_WIDTH = 14.8; // 4 lanes + shoulders
 export const ROAD_BOUND_X = 6.35;
 
 export const WEATHER_PRESETS = {
-  sunset: {
-    label: '☀️ SUNSET',
-    fogColor: new THREE.Color('#cfa586'),
-    fogDensity: 0.005,
+  day: {
+    label: '☀️ DAY',
+    fogColor: new THREE.Color('#a5d8ff'),
+    fogDensity: 0.0036,
     skyTint: new THREE.Color('#ffffff'),
-    hemiSky: new THREE.Color('#c8e4ff'),
-    hemiGround: new THREE.Color('#4b5a3c'),
-    hemiIntensity: 1.25,
-    dirColor: new THREE.Color('#fff0d4'),
-    dirIntensity: 1.8,
+    hemiSky: new THREE.Color('#e0f2fe'),
+    hemiGround: new THREE.Color('#65834b'),
+    hemiIntensity: 1.55,
+    dirColor: new THREE.Color('#fffbeb'),
+    dirIntensity: 2.0,
     sunOpacity: 0.95,
     moonOpacity: 0.0,
     starsOpacity: 0.0,
-    roadRoughness: 0.82,
+    roadRoughness: 0.78,
     roadMetalness: 0.08,
+    rainIntensity: 0.0
+  },
+  sunset: {
+    label: '🌅 SUNSET',
+    fogColor: new THREE.Color('#e9b896'),
+    fogDensity: 0.0044,
+    skyTint: new THREE.Color('#ffd4b8'),
+    hemiSky: new THREE.Color('#fde68a'),
+    hemiGround: new THREE.Color('#5a6b44'),
+    hemiIntensity: 1.38,
+    dirColor: new THREE.Color('#fed7aa'),
+    dirIntensity: 1.85,
+    sunOpacity: 0.95,
+    moonOpacity: 0.0,
+    starsOpacity: 0.0,
+    roadRoughness: 0.78,
+    roadMetalness: 0.1,
     rainIntensity: 0.0
   },
   night: {
     label: '🌙 NIGHT',
-    fogColor: new THREE.Color('#090f24'),
-    fogDensity: 0.0068,
-    skyTint: new THREE.Color('#131b38'),
-    hemiSky: new THREE.Color('#3b5998'),
-    hemiGround: new THREE.Color('#101524'),
-    hemiIntensity: 0.65,
-    dirColor: new THREE.Color('#93c5fd'),
-    dirIntensity: 0.65,
+    fogColor: new THREE.Color('#1d2d50'),
+    fogDensity: 0.0052,
+    skyTint: new THREE.Color('#2c4478'),
+    hemiSky: new THREE.Color('#60a5fa'),
+    hemiGround: new THREE.Color('#1e293b'),
+    hemiIntensity: 0.95,
+    dirColor: new THREE.Color('#bfdbfe'),
+    dirIntensity: 0.95,
     sunOpacity: 0.0,
-    moonOpacity: 0.95,
-    starsOpacity: 0.92,
-    roadRoughness: 0.55,
-    roadMetalness: 0.22,
+    moonOpacity: 0.98,
+    starsOpacity: 0.95,
+    roadRoughness: 0.5,
+    roadMetalness: 0.25,
     rainIntensity: 0.0
   },
   rain: {
-    label: '🌧️ RAIN STORM',
-    fogColor: new THREE.Color('#273447'),
-    fogDensity: 0.0085,
-    skyTint: new THREE.Color('#324156'),
-    hemiSky: new THREE.Color('#64748b'),
-    hemiGround: new THREE.Color('#1e293b'),
-    hemiIntensity: 0.8,
-    dirColor: new THREE.Color('#cbd5e1'),
-    dirIntensity: 0.72,
+    label: '🌧️ RAIN',
+    fogColor: new THREE.Color('#4c607a'),
+    fogDensity: 0.0064,
+    skyTint: new THREE.Color('#647b99'),
+    hemiSky: new THREE.Color('#94a3b8'),
+    hemiGround: new THREE.Color('#334155'),
+    hemiIntensity: 1.1,
+    dirColor: new THREE.Color('#e2e8f0'),
+    dirIntensity: 1.0,
     sunOpacity: 0.0,
-    moonOpacity: 0.15,
+    moonOpacity: 0.25,
     starsOpacity: 0.0,
     roadRoughness: 0.16,
     roadMetalness: 0.55,
@@ -175,22 +192,22 @@ function createSkyDome() {
   const ctx = canvas.getContext('2d');
 
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, '#183d73');
-  grad.addColorStop(0.38, '#3b73b5');
-  grad.addColorStop(0.68, '#87a8c9');
-  grad.addColorStop(0.86, '#e5a87a');
-  grad.addColorStop(1.0, '#f4c78e');
+  grad.addColorStop(0.0, '#1d6fd6');
+  grad.addColorStop(0.42, '#4ba3f2');
+  grad.addColorStop(0.75, '#93d5ff');
+  grad.addColorStop(0.92, '#dbeafe');
+  grad.addColorStop(1.0, '#fef3c7');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 256);
 
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 48; i++) {
     const cx = Math.random() * 512;
-    const cy = 95 + Math.random() * 105;
-    const rx = 22 + Math.random() * 48;
-    const ry = 5 + Math.random() * 10;
+    const cy = 85 + Math.random() * 110;
+    const rx = 24 + Math.random() * 50;
+    const ry = 6 + Math.random() * 11;
     const cGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
-    cGrad.addColorStop(0, 'rgba(255, 240, 220, 0.32)');
-    cGrad.addColorStop(1, 'rgba(255, 240, 220, 0)');
+    cGrad.addColorStop(0, 'rgba(255, 255, 255, 0.48)');
+    cGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = cGrad;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -277,11 +294,11 @@ export class HighwayWorld {
     this.bridgeDistRemaining = 220;
     this.onBridge = false;
 
-    this.weatherMode = 'auto'; // 'auto', 'sunset', 'night', 'rain'
-    this.weatherOrder = ['sunset', 'night', 'rain'];
+    this.weatherMode = 'auto'; // 'auto', 'day', 'sunset', 'night', 'rain'
+    this.weatherOrder = ['day', 'sunset', 'night', 'rain'];
     this.weatherIndex = 0;
-    this.weatherTimer = 15;
-    this.currentWeather = 'sunset';
+    this.weatherTimer = 16;
+    this.currentWeather = 'day';
     this.rainIntensity = 0;
     this.lightningTimer = 4;
     this.lightningFlash = 0;
@@ -300,14 +317,14 @@ export class HighwayWorld {
     if (mode === 'auto') {
       this.weatherIndex = 0;
       this.currentWeather = this.weatherOrder[0];
-      this.weatherTimer = 15;
+      this.weatherTimer = 16;
     } else if (WEATHER_PRESETS[mode]) {
       this.currentWeather = mode;
     }
   }
 
   cycleWeatherMode() {
-    const modes = ['auto', 'sunset', 'night', 'rain'];
+    const modes = ['auto', 'day', 'sunset', 'night', 'rain'];
     const idx = (modes.indexOf(this.weatherMode) + 1) % modes.length;
     this.setWeatherMode(modes[idx]);
     return this.weatherMode;
@@ -343,13 +360,13 @@ export class HighwayWorld {
 
     if (this.weatherMode === 'auto') {
       this.weatherIndex = 0;
-      this.currentWeather = 'sunset';
-      this.weatherTimer = 15;
+      this.currentWeather = 'day';
+      this.weatherTimer = 16;
     }
   }
 
   _setupAtmosphere() {
-    this.fog = new THREE.FogExp2('#cfa586', 0.005);
+    this.fog = new THREE.FogExp2('#a5d8ff', 0.0036);
     this.scene.fog = this.fog;
 
     this.skyDome = createSkyDome();

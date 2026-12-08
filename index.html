@@ -55,6 +55,10 @@
             <span class="coin-icon">●</span>
             <span id="hud-coins">0</span>
           </div>
+          <div class="hud-card armor-card hidden" id="armor-badge" title="Shield Armor">
+            <span>🛡️</span>
+            <span id="hud-armor">0</span>
+          </div>
           <button id="btn-mute" class="icon-btn" title="Mute / Unmute (M)">🔊</button>
           <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
         </div>
@@ -100,12 +104,20 @@
     <!-- Start Menu Overlay -->
     <div id="start-screen" class="overlay">
       <div class="panel start-panel">
-        <div class="badge">3D HIGHWAY ENDLESS RACER</div>
+        <div class="start-top-bar">
+          <div class="badge">3D HIGHWAY ENDLESS RACER</div>
+          <div class="wallet-pill">🪙 <strong id="wallet-coins">0</strong> COINS</div>
+        </div>
         <h1 class="game-title">MOTO <span>RUSH</span> 3D</h1>
-        <p class="subtitle">হাইওয়েতে ফুল স্পিডে বাইক চালান, ট্র্যাফিক এড়িয়ে চলুন ও নাইট্রো বুস্ট ব্যবহার করুন!</p>
+        <p class="subtitle">হাইওয়েতে ফুল স্পিডে বাইক ও স্পোর্টস কার চালান, কয়েন জমান এবং গ্যারেজ থেকে নতুন গাড়ি কিনুন!</p>
+
+        <div class="equipped-bar">
+          <span>সিলেক্টেড: <strong id="equipped-name">Street Viper</strong></span>
+          <button id="btn-open-garage" class="garage-open-btn">🏍️ / 🏎️ গ্যারেজ &amp; শপ</button>
+        </div>
 
         <div class="bike-selector">
-          <div class="section-label">বাইকের কালার বেছে নিন</div>
+          <div class="section-label">গাড়ি / বাইকের কালার</div>
           <div class="color-options" id="color-options">
             <button class="color-swatch active" data-color="#ff2e54" style="--swatch:#ff2e54" title="Inferno Red"></button>
             <button class="color-swatch" data-color="#00e5ff" style="--swatch:#00e5ff" title="Cyber Cyan"></button>
@@ -119,7 +131,8 @@
           <div class="section-label">আবহাওয়া বেছে নিন (Weather)</div>
           <div class="weather-options" id="weather-options">
             <button class="weather-btn active" data-weather="auto">🔄 Auto</button>
-            <button class="weather-btn" data-weather="sunset">☀️ Sunset</button>
+            <button class="weather-btn" data-weather="day">☀️ Day</button>
+            <button class="weather-btn" data-weather="sunset">🌅 Sunset</button>
             <button class="weather-btn" data-weather="night">🌙 Night</button>
             <button class="weather-btn" data-weather="rain">🌧️ Rain</button>
           </div>
@@ -130,7 +143,7 @@
           <div class="control-item"><kbd>W</kbd> / <kbd>▲</kbd><span>স্পিড বাড়ানো</span></div>
           <div class="control-item"><kbd>S</kbd> / <kbd>▼</kbd><span>ব্রেক</span></div>
           <div class="control-item"><kbd>SPACE</kbd> / <kbd>SHIFT</kbd><span>নাইট্রো বুস্ট</span></div>
-          <div class="control-item"><kbd>V</kbd><span>রাত / বৃষ্টি বদলানো</span></div>
+          <div class="control-item"><kbd>V</kbd><span>আবহাওয়া বদলানো</span></div>
         </div>
 
         <div class="best-banner">
@@ -138,6 +151,28 @@
         </div>
 
         <button id="btn-start" class="primary-btn">RIDE NOW</button>
+      </div>
+    </div>
+
+    <!-- Garage / Shop Overlay -->
+    <div id="garage-screen" class="overlay hidden">
+      <div class="panel garage-panel">
+        <div class="garage-header">
+          <div>
+            <h2>গ্যারেজ &amp; শপ</h2>
+            <p class="subtitle">কয়েন দিয়ে নতুন বাইক ও স্পোর্টস কার আনলক করুন</p>
+          </div>
+          <div class="wallet-pill">🪙 <strong id="garage-coins">0</strong></div>
+        </div>
+
+        <div class="garage-tabs">
+          <button class="garage-tab active" data-tab="bike">🏍️ BIKES (বাইক)</button>
+          <button class="garage-tab" data-tab="car">🏎️ CARS (কার)</button>
+        </div>
+
+        <div id="garage-grid" class="garage-grid"></div>
+
+        <button id="btn-close-garage" class="secondary-btn garage-back-btn">← ব্যাক টু মেনু</button>
       </div>
     </div>
 
@@ -195,7 +230,10 @@
           </div>
         </div>
 
-        <button id="btn-restart" class="primary-btn">RIDE AGAIN</button>
+        <div class="btn-stack">
+          <button id="btn-restart" class="primary-btn">RIDE AGAIN</button>
+          <button id="btn-gameover-garage" class="secondary-btn">🏍️ / 🏎️ গ্যারেজ &amp; শপ</button>
+        </div>
       </div>
     </div>
   </div>

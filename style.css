@@ -415,8 +415,8 @@ html, body {
 .overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, rgba(15, 12, 36, 0.62), rgba(5, 4, 15, 0.88));
-  backdrop-filter: blur(7px);
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.22), rgba(10, 15, 30, 0.56));
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -426,13 +426,15 @@ html, body {
 
 .panel {
   width: 100%;
-  max-width: 520px;
-  background: rgba(15, 18, 35, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  max-width: 540px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: rgba(15, 20, 38, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 22px;
-  padding: 30px 28px;
+  padding: 24px 24px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
 .compact-panel {
@@ -680,6 +682,217 @@ kbd {
   font-size: 18px;
   font-weight: 800;
   color: #fff;
+}
+
+/* Wallet, Garage & Armor */
+.armor-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.start-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.start-top-bar .badge {
+  margin-bottom: 0;
+}
+
+.wallet-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.equipped-bar {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.equipped-bar strong {
+  color: #38bdf8;
+}
+
+.garage-open-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 88, 12, 0.28));
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s, filter 0.14s;
+}
+
+.garage-open-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.15);
+}
+
+.garage-panel {
+  max-width: 660px;
+  text-align: left;
+}
+
+.garage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.garage-header h2 {
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.garage-tabs {
+  margin-top: 14px;
+  display: flex;
+  gap: 10px;
+}
+
+.garage-tab {
+  flex: 1;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.garage-tab.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.garage-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.vehicle-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vehicle-card.equipped {
+  border-color: #22d3ee;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.25);
+}
+
+.vehicle-card h3 {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.vehicle-card p {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.v-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.v-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v-stat-row span {
+  width: 44px;
+}
+
+.v-bar {
+  flex: 1;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.v-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #a855f7);
+}
+
+.v-action-btn {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: none;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v-action-btn.equip {
+  background: #0284c7;
+  color: #fff;
+}
+
+.v-action-btn.equipped-btn {
+  background: #10b981;
+  color: #022c22;
+}
+
+.v-action-btn.buy {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+}
+
+.v-action-btn.locked {
+  background: rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.garage-back-btn {
+  margin-top: 14px;
 }
 
 /* Touch Controls (visible on touch/small viewports) */

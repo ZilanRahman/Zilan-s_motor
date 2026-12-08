@@ -8,8 +8,12 @@ import {
   CrashBurst
 } from './entities.js';
 import { SoundEngine } from './audio.js';
+import { VEHICLE_CATALOG, getVehicleById } from './garage.js';
 
 const STORAGE_BEST_KEY = 'moto_rush_3d_best_score';
+const STORAGE_COINS_KEY = 'moto_rush_3d_total_coins';
+const STORAGE_UNLOCKED_KEY = 'moto_rush_3d_unlocked';
+const STORAGE_EQUIPPED_KEY = 'moto_rush_3d_equipped';
 const BEAST_DURATION = 8.5;
 const POLICE_CHASE_DURATION = 11.0;
 
@@ -44,6 +48,21 @@ class MotoRushGame {
 
     this.state = STATE.MENU;
     this.bestScore = Number(localStorage.getItem(STORAGE_BEST_KEY) || 0);
+    this.totalCoins = Number(localStorage.getItem(STORAGE_COINS_KEY) || 0);
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_UNLOCKED_KEY) || '["bike_viper"]');
+      this.unlockedVehicles = Array.isArray(saved) && saved.length ? saved : ['bike_viper'];
+    } catch {
+      this.unlockedVehicles = ['bike_viper'];
+    }
+    this.equippedId = localStorage.getItem(STORAGE_EQUIPPED_KEY) || 'bike_viper';
+    if (!this.unlockedVehicles.includes(this.equippedId)) {
+      this.equippedId = 'bike_viper';
+    }
+    this.equippedVehicle = getVehicleById(this.equippedId);
+    this.bike.setVehicle(this.equippedId);
+    this.garageTab = this.equippedVehicle.category;
+    this.garageReturnTo = 'start';
 
     this.keys = {};
     this.touch = { left: false, right: false, gas: false, brake: false, nitro: false };
@@ -59,6 +78,7 @@ class MotoRushGame {
     this._bindEvents();
     this._syncBestUI();
     this._syncWeatherUI();
+    this._syncGarageUI();
 
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -82,6 +102,8 @@ class MotoRushGame {
     this.nitro = 100;
     this.nitroActive = false;
     this.beastTimer = 0;
+    this.armor = this.equippedVehicle ? this.equippedVehicle.armor : 0;
+    this.invulnTimer = 0;
 
     this.spawnTimer = 0.6;
     this.pickupTimer = 1.4;
@@ -127,6 +149,8 @@ class MotoRushGame {
     this.hudCombo = document.getElementById('hud-combo');
     this.comboBadge = document.getElementById('combo-badge');
     this.hudCoins = document.getElementById('hud-coins');
+    this.hudArmor = document.getElementById('hud-armor');
+    this.armorBadge = document.getElementById('armor-badge');
     this.hudSpeed = document.getElementById('hud-speed');
     this.speedBarFill = document.getElementById('speed-bar-fill');
     this.nitroBarFill = document.getElementById('nitro-bar-fill');
@@ -138,6 +162,11 @@ class MotoRushGame {
     this.policeBarFill = document.getElementById('police-bar-fill');
 
     this.startBest = document.getElementById('start-best');
+    this.walletCoinsEl = document.getElementById('wallet-coins');
+    this.equippedNameEl = document.getElementById('equipped-name');
+    this.garageScreen = document.getElementById('garage-screen');
+    this.garageCoinsEl = document.getElementById('garage-coins');
+    this.garageGridEl = document.getElementById('garage-grid');
     this.btnMute = document.getElementById('btn-mute');
     this.btnPause = document.getElementById('btn-pause');
     this.btnWeather = document.getElementById('btn-weather');
@@ -202,6 +231,27 @@ class MotoRushGame {
       e.currentTarget.blur();
       this.startGame();
     });
+    document.getElementById('btn-open-garage').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.openGarage('start');
+    });
+    document.getElementById('btn-gameover-garage').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.openGarage('gameover');
+    });
+    document.getElementById('btn-close-garage').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      this.closeGarage();
+    });
+    document.querySelectorAll('.garage-tab').forEach((tab) => {
+      tab.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this.garageTab = tab.dataset.tab;
+        document.querySelectorAll('.garage-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        this.renderGarage();
+      });
+    });
     document.getElementById('btn-resume').addEventListener('click', (e) => {
       e.currentTarget.blur();
       this.resumeGame();
@@ -257,6 +307,109 @@ class MotoRushGame {
     const formatted = Math.floor(this.bestScore).toLocaleString();
     this.startBest.textContent = formatted;
     this.hudBest.textContent = formatted;
+  }
+
+  _syncGarageUI() {
+    const coinsTxt = this.totalCoins.toLocaleString();
+    this.walletCoinsEl.textContent = coinsTxt;
+    this.garageCoinsEl.textContent = coinsTxt;
+    this.equippedNameEl.textContent = this.equippedVehicle.name;
+  }
+
+  openGarage(returnTo = 'start') {
+    this.garageReturnTo = returnTo;
+    this.startScreen.classList.add('hidden');
+    this.gameoverScreen.classList.add('hidden');
+    this.garageScreen.classList.remove('hidden');
+
+    document.querySelectorAll('.garage-tab').forEach((t) => {
+      t.classList.toggle('active', t.dataset.tab === this.garageTab);
+    });
+    this._syncGarageUI();
+    this.renderGarage();
+  }
+
+  closeGarage() {
+    this.garageScreen.classList.add('hidden');
+    if (this.garageReturnTo === 'gameover') {
+      this.gameoverScreen.classList.remove('hidden');
+    } else {
+      this.startScreen.classList.remove('hidden');
+    }
+    this._syncGarageUI();
+  }
+
+  renderGarage() {
+    this._syncGarageUI();
+    this.garageGridEl.innerHTML = '';
+    const items = VEHICLE_CATALOG.filter((v) => v.category === this.garageTab);
+
+    for (const v of items) {
+      const owned = this.unlockedVehicles.includes(v.id);
+      const equipped = this.equippedId === v.id;
+      const canAfford = this.totalCoins >= v.price;
+
+      const card = document.createElement('div');
+      card.className = `vehicle-card${equipped ? ' equipped' : ''}`;
+
+      const statRow = (label, val) => `
+        <div class="v-stat-row">
+          <span>${label}</span>
+          <div class="v-bar"><div class="v-bar-fill" style="width:${val * 20}%"></div></div>
+        </div>`;
+
+      let btnClass = 'locked';
+      let btnText = `🪙 ${v.price} কয়েন`;
+      if (equipped) {
+        btnClass = 'equipped-btn';
+        btnText = '✓ EQUIPPED';
+      } else if (owned) {
+        btnClass = 'equip';
+        btnText = 'EQUIP';
+      } else if (canAfford) {
+        btnClass = 'buy';
+        btnText = `BUY • 🪙 ${v.price}`;
+      }
+
+      card.innerHTML = `
+        <div>
+          <h3>${v.name}</h3>
+          <p>${v.desc}</p>
+        </div>
+        <div class="v-stats">
+          ${statRow('SPEED', v.stats.speed)}
+          ${statRow('CTRL', v.stats.handling)}
+          ${statRow('ARMOR', v.stats.armor)}
+        </div>
+        <button class="v-action-btn ${btnClass}">${btnText}</button>
+      `;
+
+      const actionBtn = card.querySelector('.v-action-btn');
+      actionBtn.addEventListener('click', () => {
+        if (equipped) return;
+        if (owned) {
+          this.equippedId = v.id;
+          this.equippedVehicle = v;
+          localStorage.setItem(STORAGE_EQUIPPED_KEY, v.id);
+          this.bike.setVehicle(v.id);
+          this.renderGarage();
+        } else if (canAfford) {
+          this.totalCoins -= v.price;
+          this.unlockedVehicles.push(v.id);
+          this.equippedId = v.id;
+          this.equippedVehicle = v;
+          localStorage.setItem(STORAGE_COINS_KEY, String(this.totalCoins));
+          localStorage.setItem(STORAGE_UNLOCKED_KEY, JSON.stringify(this.unlockedVehicles));
+          localStorage.setItem(STORAGE_EQUIPPED_KEY, v.id);
+          this.bike.setVehicle(v.id);
+          this.audio.init();
+          this.audio.playNitroPickup();
+          this.renderGarage();
+        }
+      });
+
+      this.garageGridEl.appendChild(card);
+    }
   }
 
   _syncWeatherUI() {
@@ -356,7 +509,8 @@ class MotoRushGame {
   }
 
   activateBeastMode(label = '🔥 BEAST MODE! গাড়ি উড়িয়ে দিন!') {
-    this.beastTimer = BEAST_DURATION;
+    this.beastDuration = BEAST_DURATION + (this.equippedVehicle ? this.equippedVehicle.beastExtra : 0);
+    this.beastTimer = this.beastDuration;
     this.nitro = 100;
     this.shakeTime = 0.25;
     this.shakeIntensity = 0.16;
@@ -588,16 +742,19 @@ class MotoRushGame {
     // Collision check with police cruiser
     const dz = Math.abs(p.mesh.position.z);
     const dx = Math.abs(p.mesh.position.x - this.playerX);
-    const bikeHalfW = 0.34;
-    const bikeHalfL = 1.05;
+    const { halfW: bikeHalfW, halfL: bikeHalfL } = this.bike.getHitbox();
     const hitW = beastActive ? p.halfW * 1.15 + bikeHalfW + 0.35 : p.halfW * 0.85 + bikeHalfW;
     const hitL = beastActive ? p.halfL * 1.05 + bikeHalfL + 0.3 : p.halfL * 0.88 + bikeHalfL;
 
     if (dz < hitL && dx < hitW) {
-      if (this.playerY > 1.25) {
-        // Jumped cleanly right over the cop car!
+      if (this.playerY > 1.25 || this.invulnTimer > 0) {
+        // Jumped over or brief invulnerability
       } else if (beastActive) {
         this._smashVehicle(p, 600, '💥 COP SMASHED!');
+      } else if (this.armor > 0) {
+        this.armor -= 1;
+        this.invulnTimer = 1.4;
+        this._smashVehicle(p, 200, '🛡️ ARMOR SAVED!');
       } else {
         this.triggerGameOver();
       }
@@ -615,19 +772,28 @@ class MotoRushGame {
     const steerDir = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
 
     // Beast Mode & Speed / Nitro
+    if (this.invulnTimer > 0) {
+      this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      this.bike.group.visible = Math.floor(now / 70) % 2 === 0;
+    } else {
+      this.bike.group.visible = true;
+    }
+
     if (this.beastTimer > 0) {
       this.beastTimer = Math.max(0, this.beastTimer - dt);
       this.beastBanner.classList.remove('hidden');
-      this.beastBarFill.style.width = `${Math.round((this.beastTimer / BEAST_DURATION) * 100)}%`;
+      const dur = this.beastDuration || BEAST_DURATION;
+      this.beastBarFill.style.width = `${Math.round((this.beastTimer / dur) * 100)}%`;
       if (this.beastTimer === 0) {
         this.beastBanner.classList.add('hidden');
       }
     }
     const beastActive = this.beastTimer > 0;
+    const vStats = this.equippedVehicle;
 
     const difficultyBoost = Math.min(10, this.distance * 0.003);
     const coinSpeedBoost = Math.min(34, this.coins * 0.65);
-    const totalBoost = difficultyBoost + coinSpeedBoost;
+    const totalBoost = difficultyBoost + coinSpeedBoost + vStats.speedBonus;
 
     const minSpeed = 19 + totalBoost * 0.55;
     const cruiseSpeed = 30 + totalBoost;
@@ -641,7 +807,7 @@ class MotoRushGame {
       this.nitro = Math.max(0, this.nitro - 28 * dt);
       this.speed = THREE.MathUtils.lerp(this.speed, nitroMaxSpeed, 1 - Math.exp(-3.4 * dt));
     } else {
-      this.nitro = Math.min(100, this.nitro + 4.5 * dt);
+      this.nitro = Math.min(100, this.nitro + vStats.nitroRegen * dt);
       if (gas) {
         this.speed = THREE.MathUtils.lerp(this.speed, maxNormalSpeed, 1 - Math.exp(-2.1 * dt));
       } else if (brake) {
@@ -655,7 +821,8 @@ class MotoRushGame {
     if (kmh > this.topSpeedKmh) this.topSpeedKmh = kmh;
 
     // Steering physics
-    const targetLatVel = steerDir * 12.2;
+    const steerMax = vStats.steerSpeed;
+    const targetLatVel = steerDir * steerMax;
     this.lateralVel = THREE.MathUtils.lerp(this.lateralVel, targetLatVel, 1 - Math.exp(-16 * dt));
     this.playerX += this.lateralVel * dt;
     if (this.playerX < -ROAD_BOUND_X) {
@@ -685,7 +852,7 @@ class MotoRushGame {
     this.bike.updateVisuals(
       dt,
       this.speed,
-      this.lateralVel / 12.2,
+      this.lateralVel / steerMax,
       this.nitroActive,
       beastActive,
       this.verticalVel,
@@ -695,7 +862,7 @@ class MotoRushGame {
 
     // Score & Combo
     this.distance += this.speed * dt;
-    const mult = this.combo * (this.nitroActive ? 2 : 1) * (beastActive ? 2 : 1);
+    const mult = this.combo * vStats.scoreMult * (this.nitroActive ? 2 : 1) * (beastActive ? 2 : 1);
     this.score += this.speed * dt * 1.4 * mult;
 
     if (this.combo > 1) {
@@ -766,9 +933,8 @@ class MotoRushGame {
       }
     }
 
-    // Update Traffic & Collision / Flyover / Smash
-    const bikeHalfW = 0.34;
-    const bikeHalfL = 1.05;
+    // Update Traffic & Collision / Flyover / Smash / Armor
+    const { halfW: bikeHalfW, halfL: bikeHalfL } = this.bike.getHitbox();
 
     for (let i = this.traffic.length - 1; i >= 0; i--) {
       const v = this.traffic[i];
@@ -805,8 +971,15 @@ class MotoRushGame {
             this.score += flyPts;
             this.showAlert(`✈️ FLYOVER! +${flyPts}`, 'jump');
           }
+        } else if (this.invulnTimer > 0) {
+          // Brief post-armor invulnerability
         } else if (beastActive) {
           this._smashVehicle(v, 300, '💥 SMASH!');
+          continue;
+        } else if (this.armor > 0) {
+          this.armor -= 1;
+          this.invulnTimer = 1.4;
+          this._smashVehicle(v, 100, '🛡️ ARMOR SAVED!');
           continue;
         } else {
           this.triggerGameOver();
@@ -864,6 +1037,9 @@ class MotoRushGame {
           this.showAlert('NITRO +35%', 'nitro');
         } else {
           this.coins += 1;
+          this.totalCoins += 1;
+          localStorage.setItem(STORAGE_COINS_KEY, String(this.totalCoins));
+          this._syncGarageUI();
           this.speed = Math.min(nitroMaxSpeed, this.speed + 0.65);
           const coinPts = 50 * this.combo;
           this.score += coinPts;
@@ -894,6 +1070,8 @@ class MotoRushGame {
     this.hudDistance.textContent = `${Math.floor(this.distance)} m`;
     this.hudCombo.textContent = `x${this.combo}`;
     this.hudCoins.textContent = String(this.coins);
+    this.armorBadge.classList.toggle('hidden', this.armor <= 0);
+    this.hudArmor.textContent = String(this.armor);
     this.hudSpeed.textContent = String(kmh);
     this.speedBarFill.style.width = `${Math.min(100, Math.round((kmh / 360) * 100))}%`;
     this.nitroBarFill.style.width = `${Math.round(this.nitro)}%`;
