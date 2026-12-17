@@ -569,16 +569,19 @@ class MotoRushGame {
 
       const roll = Math.random();
       let type = 'sedan';
-      if (roll < 0.22) type = 'truck';
-      else if (roll < 0.48) type = 'suv';
-      else if (roll < 0.72) type = 'sports';
+      if (roll < 0.16) type = 'moto';
+      else if (roll < 0.34) type = 'truck';
+      else if (roll < 0.5) type = 'pickup';
+      else if (roll < 0.68) type = 'suv';
+      else if (roll < 0.85) type = 'sports';
 
       const vehicle = createTrafficVehicle(type);
       const laneX = LANE_CENTERS[laneIndex];
       vehicle.mesh.position.set(laneX, 0, spawnZ - s * 10);
       this.scene.add(vehicle.mesh);
 
-      const baseTrafficSpeed = type === 'truck' ? 12 : type === 'sports' ? 22 : 16;
+      const baseTrafficSpeed =
+        type === 'truck' ? 12 : type === 'moto' || type === 'sports' ? 22 : 16;
       this.traffic.push({
         ...vehicle,
         laneIndex,
@@ -963,7 +966,8 @@ class MotoRushGame {
       const hitL = beastActive ? v.halfL * 1.05 + bikeHalfL + 0.3 : v.halfL * 0.9 + bikeHalfL;
 
       if (dz < hitL && dx < hitW) {
-        const carClearHeight = v.type === 'truck' ? 2.45 : 1.18;
+        const carClearHeight =
+          v.type === 'truck' ? 2.45 : v.type === 'pickup' ? 1.45 : 1.18;
         if (this.playerY > carClearHeight) {
           if (!v.flownOver) {
             v.flownOver = true;
@@ -1086,9 +1090,14 @@ class MotoRushGame {
     this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-6 * dt));
     this.camera.updateProjectionMatrix();
 
+    const isBigTruck = this.bike.isTruck && this.equippedId !== 'truck_pickup';
+    const isPickup = this.equippedId === 'truck_pickup';
+    const truckY = isBigTruck ? 1.35 : isPickup ? 0.5 : 0;
+    const truckZ = isBigTruck ? 1.85 : isPickup ? 0.75 : 0;
+
     let camX = this.playerX * 0.68;
-    let camY = 2.65 + this.playerY * 0.78 + (this.nitroActive ? 0.15 : 0);
-    let camZ = 5.4 + speedRatio * 0.6;
+    let camY = 2.65 + truckY + this.playerY * 0.78 + (this.nitroActive ? 0.15 : 0);
+    let camZ = 5.4 + truckZ + speedRatio * 0.6;
 
     if (this.shakeTime > 0) {
       this.shakeTime -= dt;
@@ -1101,7 +1110,7 @@ class MotoRushGame {
     this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, camZ, 1 - Math.exp(-10 * dt));
     this.camera.lookAt(
       this.playerX * 0.65 + this.world.getCurveAmount() * 0.2,
-      1.08 + this.playerY * 0.65,
+      1.08 + truckY * 0.55 + this.playerY * 0.65,
       -14
     );
   }

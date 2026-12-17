@@ -85,6 +85,50 @@ export const VEHICLE_CATALOG = [
     scoreMult: 1.35,
     beastExtra: 2.5,
     stats: { speed: 5, handling: 4, armor: 5 }
+  },
+
+  // Trucks
+  {
+    id: 'truck_pickup',
+    category: 'truck',
+    name: 'Monster Pickup 4x4',
+    price: 35,
+    desc: 'অফ-রোড পিকআপ ট্রাক + ২টি শিল্ড আর্মার',
+    speedBonus: 4,
+    steerSpeed: 10.8,
+    nitroRegen: 5.5,
+    armor: 2,
+    scoreMult: 1.15,
+    beastExtra: 1.5,
+    stats: { speed: 3, handling: 3, armor: 4 }
+  },
+  {
+    id: 'truck_hauler',
+    category: 'truck',
+    name: 'Highway Hauler',
+    price: 75,
+    desc: 'বিগ সেমি-ট্রাক + ৩টি শিল্ড আর্মার',
+    speedBonus: 7,
+    steerSpeed: 9.8,
+    nitroRegen: 6.2,
+    armor: 3,
+    scoreMult: 1.25,
+    beastExtra: 2.0,
+    stats: { speed: 4, handling: 2, armor: 5 }
+  },
+  {
+    id: 'truck_titan',
+    category: 'truck',
+    name: 'Titan Armored Rig',
+    price: 150,
+    desc: 'হেভি আর্মার্ড ট্রাক + ৪টি শিল্ড আর্মার',
+    speedBonus: 11,
+    steerSpeed: 10.5,
+    nitroRegen: 7.2,
+    armor: 4,
+    scoreMult: 1.4,
+    beastExtra: 3.0,
+    stats: { speed: 4, handling: 3, armor: 5 }
   }
 ];
 
